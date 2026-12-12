@@ -238,6 +238,15 @@ def check_release(root: Path, public_dir: str | None = None):
         errors.append(f"Service worker missing from {label}")
     else:
         worker = worker_path.read_text(encoding="utf-8", errors="replace")
+        if worker.startswith("// travel-guide-pwa-builder: public starter v2"):
+            if __package__:
+                from .refresh_starter import refresh
+            else:
+                from refresh_starter import refresh
+            try:
+                refresh(release, check=True)
+            except (OSError, ValueError) as error:
+                errors.append(str(error))
         if not re.search(r"(?:addAll|precacheAndRoute|APP_SHELL|precache-manifest|\bCORE\b)", worker):
             warnings.append(f"No visible precache signal in {relative(worker_path, root)}")
         if "ignoreVary" not in worker and "workbox" not in worker.lower():

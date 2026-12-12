@@ -4,7 +4,7 @@ Sites is the only implemented hosted publishing path in this skill. Keep local-o
 
 ## Authoritative dependency
 
-Before creating, editing or publishing a Site, read the currently installed official `sites-building` and `sites-hosting` SKILL.md files and their required environment references. Those skills own initialization, runtime capabilities, preview, source credentials, packaging, access approval and deployment. Do not embed an obsolete CLI version, tool schema, plugin installation path or copy of their scaffold here.
+Before creating, editing or publishing a Site, discover the currently installed official Sites skill. Read its SKILL.md and the required references for this project. If the installation splits build and hosting into separate skills, use the applicable entry points. The official workflow owns initialization, runtime capabilities, preview, source credentials, packaging, access approval and deployment. Do not embed an obsolete CLI version, tool schema, plugin installation path or copy of their scaffold here.
 
 If unavailable, explain that hosted functionality needs the Sites plugin. Discover available tools before requesting installation. Continue explicitly local-only work when useful; do not simulate a deployment, substitute another provider or claim authentication exists.
 

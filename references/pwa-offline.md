@@ -2,6 +2,12 @@
 
 Read this reference for white startup screens, iPhone standalone mode, offline requirements, service-worker changes, or release QA.
 
+## Generated static starter
+
+For the 2.7 starter use the [refresh and audit sequence](standalone-mode.md#refresh-a-generated-starter). The worker carries an identifier derived from its normalized code and SHA-256 digests of the listed public files. It reads only its own scoped cache. A failed fetch or digest mismatch aborts installation and removes the incomplete candidate. An older controlled tab keeps its worker while a complete update waits. Close all tabs for that guide and reopen it to exercise natural activation.
+
+Serve exactly the verified bytes over HTTPS or loopback. Both the scope root and `index.html` must return the same entry, with no redirects, injected scripts or private responses. Test with the right subpath and inspect both version identity and cache contents. An existing old cache in another namespace is left alone. The starter has no authenticated sync, runtime digest repair or built-in update button. Keep those checks separate for apps that implement them.
+
 ## Diagnose before decorating
 
 Do not add a spinner before identifying the blank-screen dependency chain. Inspect:
@@ -57,7 +63,7 @@ When the server release ID equals the client release ID, still run service-worke
 
 ## Dependency-free starter pattern
 
-The bundled starter precaches its explicit public file list, including `trip-state.js`, because it has no generated chunks. Keep launch content in `index.html`, replace it synchronously from local `trip-data.js`, and register the worker after initial render during idle time. Add every new core public image/file to that list and bump the worker release name. It deliberately does not intercept arbitrary same-origin URLs. Do not reuse this static worker unchanged for a server-backed Sites project.
+The bundled starter precaches its explicit public file list, including `trip-state.js`, because it has no generated chunks. Keep launch content in `index.html`, replace it synchronously from local `trip-data.js`, and register the worker after initial render during idle time. Add each new core public asset to that list and run `scripts/refresh_starter.py`. It deliberately does not intercept arbitrary same-origin URLs. Do not reuse this static worker unchanged for a server-backed Sites project.
 
 If the starter gains code splitting or generated assets, replace the static list with a build-generated list before release.
 
@@ -88,7 +94,7 @@ Include Apple mobile-web-app metadata, a PNG touch icon, `viewport-fit=cover`, s
 
 For a manifest-driven app, record per-file SHA-256 digests, fetch into a staging cache, verify response status/bytes and commit readiness only after every core file is present. Missing chunks, changed HTML, stale manifests and network failures reject installation or repair; a version-label match is not success. A repair request should include the expected release, return a structured result and terminate on a bounded timeout. Preserve the previously complete cache on failure.
 
-The neutral static starter uses an explicit `addAll` list. It deletes a failed install cache, reads assets only from its current release, retains older guide caches while windows exist, and returns 503 for a missing core asset rather than mixing in a new unversioned network file. It does **not** implement digest-based repair or an end-user update UI. Bump its cache name for every asset change and close old guide windows for natural activation, or implement and test an explicit update flow. Do not advertise the full architecture contract as a built-in starter feature.
+The neutral static starter verifies every cached response against its SHA-256 digest after `addAll`. It deletes a failed install cache, reads assets only from its current release, retains older guide caches while windows exist, and returns 503 for a missing core asset rather than mixing in a new unversioned network file. It does **not** implement digest-based repair or an end-user update UI. Refresh the worker after each asset change and close old guide windows for natural activation, or implement and test an explicit update flow. Do not advertise the full architecture contract as a built-in starter feature.
 
 ## Update feedback
 

@@ -1,14 +1,16 @@
 # 旅行路书 PWA 构建技能
 
-当前版本：**2.6.1**
+当前版本：**2.7.0**
 
 把一句旅行想法、已经确认的行程，或一套正在使用的路书，转成适合手机现场执行、可离线阅读、能够持续更新的旅行 PWA。技能支持低交互规划、固定行程落地、既有站点迭代，以及通过 ChatGPT Sites 发布。
 
 [English](README.en.md) · [双语总览](README.md) · [更新记录](CHANGELOG.md)
 
-## 2.6.1 维护指导
+## 2.7.0 的横屏与离线更新
 
-补充分隔线单一归属与嵌套列表首项规则、导航透明度预览同步、手动更新提示的页面归属，以及简明关于页和离线更新日志。保留切日、主题与前后台、天气衣着、地点操作和文字 PDF 等维护约定。这些是实现与验证方法，不代表静态模板新增了对应功能；既有示意图保持不变。
+- **现有路书**沿用原来的数据、框架、地图和发布流程。先核对实际运行版本，再用[顶部与横屏排查流程](references/viewport-and-rotation.md)检查安全区、吸顶栏和旋转后的可用高度。
+- **新建静态路书**使用单独滚动的正文区。竖屏显示底部导航，横屏切到右侧。路线图与地点列表按可用宽度并排或上下排列。
+- **离线更新**按公开文件内容生成版本标识，安装时逐项校验 SHA-256。旧文件混入时，浏览器保留上一版。静态模板仍使用示意图和本机清单，账号及云端功能需在应用中实现。
 
 ## 从一句话开始
 
@@ -89,7 +91,7 @@
 ## 安装与调用
 
 ```bash
-git clone --branch v2.6.1 https://github.com/pengguin/travel-guide-pwa-builder.git \
+git clone --branch v2.7.0 https://github.com/pengguin/travel-guide-pwa-builder.git \
   ~/.codex/skills/travel-guide-pwa-builder
 ```
 
@@ -113,10 +115,20 @@ python3 scripts/create_project.py \
 
 ## 验证
 
+用 2.7 版创建的静态项目在完成行程内容后，先把新增的公开离线文件列入 `service-worker.js` 的 `APP_SHELL`。每次修改后在技能目录执行以下命令。已有独立构建流程的项目继续使用自身发布工具。
+
+```sh
+python3 scripts/refresh_starter.py /path/to/new-guide
+python3 scripts/refresh_starter.py /path/to/new-guide --check
+python3 scripts/audit_travel_guide.py /path/to/new-guide --release
+```
+
+维护技能时运行以下测试。浏览器用例需要另备 Playwright、Chromium 和 WebKit，使用回环地址和虚构行程。配置方法见[验证说明](docs/releases/2.7.0.md)。
+
 ```bash
 python3 -m unittest discover -s tests -v
 node --test tests/*.test.cjs
-python3 scripts/audit_travel_guide.py /path/to/guide --release
+node tests/browser-viewport.mjs
 ```
 
 通过静态构建不等于通过真机验收。iPhone 主屏幕冷启动、飞行模式、键盘缩放、安全区、系统打印、地图 App 深链和已部署账号隔离，必须在相应设备和域名上分别验证。
@@ -145,7 +157,7 @@ python3 scripts/audit_travel_guide.py /path/to/guide --release
 
 详见[交互架构](references/interaction-architecture.md)、[离线身份](references/offline-identity.md)及[验收与发布](references/qa-and-release.md)。这些是可复用的开发与验收约定；**静态起步模板没有新增登录、成员后端或个人离线授权实现**。本版不规定按钮数量、Material 等视觉框架或目的地配色，也不改变参考网站。
 
-更新已安装技能前，先备份并核对本机改动；不要把克隆命令用于覆盖已有目录。可从 [v2.6.1 Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.6.1) 下载 ZIP 与 SHA-256，验证后替换该技能目录。GitHub 标签与安装文件应来自同一快照。
+更新已安装技能前，先备份并核对本机改动；不要把克隆命令用于覆盖已有目录。可从 [v2.7.0 Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.7.0) 下载 ZIP 与 SHA-256，验证后替换该技能目录。GitHub 标签与安装文件应来自同一快照。
 
 ## 行程更新与能力边界
 
@@ -158,10 +170,10 @@ python3 scripts/audit_travel_guide.py /path/to/guide --release
 
 | 能力 | 本包实际提供 | 仍需项目实现/验证 |
 | --- | --- | --- |
-| 便携静态起步 | 本地数据、日期状态、清单、日历、打印入口、基础离线缓存 | 最终行程、实景图与实际地图集成 |
+| 便携静态起步 | 本地数据、日期状态、清单、日历、打印入口、横竖屏布局和离线校验 | 最终行程、实景图与实际地图集成 |
 | 行程更新 | 固定票务、食宿/恢复/寄存与派生视图的执行方法 | 在已有项目中完成数据与页面同步 |
 | 发布审计 | 公开目录、资源、图标、可选SHA-256与启发式泄露检查 | API权限、浏览器行为、所有私人内容识别 |
-| 整包更新 | 起步缓存隔离与失败行为；完整应用更新架构说明 | 起步项目没有摘要修复、成员后端或用户更新按钮 |
+| 整包更新 | 模板按内容生成版本，校验安装文件并隔离不同目录的缓存 | 起步项目没有摘要修复、成员后端或用户更新按钮 |
 | 文档图片 | 浏览器渲染的双语虚构界面示意 | 不是真实Codex截图、实际路书地图或真机验收证据 |
 
 新增审计用法：
@@ -175,21 +187,23 @@ python3 scripts/check_docs.py
 
 `--release`默认只审部署后的公开资源；`--source`另查源码，可能包括合法的私有服务端记录。检查结果不代替人工隐私审查或浏览器/真机验收。
 
-发布说明：[CHANGELOG](CHANGELOG.md) · [验证与打包流程](docs/releases/2.6.1.md) · [截图来源](docs/SCREENSHOTS.md) · [参与维护](CONTRIBUTING.md) · [GitHub Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.6.1)。下载ZIP与SHA-256文件核对；解压后的技能目录应为`travel-guide-pwa-builder`。
+发布说明：[CHANGELOG](CHANGELOG.md) · [验证与打包流程](docs/releases/2.7.0.md) · [截图来源](docs/SCREENSHOTS.md) · [参与维护](CONTRIBUTING.md) · [GitHub Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.7.0)。下载ZIP与SHA-256文件核对；解压后的技能目录应为`travel-guide-pwa-builder`。
 
 ---
 
 # Travel Guide PWA Builder
 
-Current version: **2.6.1**
+Current version: **2.7.0**
 
 Turn a one-line trip idea, a substantially fixed itinerary, or an existing guide into a destination-themed, mobile-first travel PWA for field execution, offline reading, and controlled updates. The skill supports low-interaction planning, booked-itinerary delivery, existing-site iteration, and publishing through ChatGPT Sites.
 
 [中文](README.zh-CN.md) · [Bilingual overview](README.md) · [Changelog](CHANGELOG.md)
 
-## Maintenance guidance in 2.6.1
+## Landscape and offline updates in 2.7.0
 
-Refines shared disclosure separators and nested-list boundaries, synchronized navigation transparency previews, manual-update feedback ownership, and concise About content with offline changelogs. Retains guidance for day switching, appearance/resume, weather/clothing, place actions and selectable-text PDFs. These are implementation and verification contracts, not new runtime features in the static starter. Existing illustrations remain design examples.
+- **Existing guides** retain their framework, data, map and release process. Identify the loaded revision and use the [viewport and rotation checks](references/viewport-and-rotation.md) to diagnose top-edge artifacts and stale dimensions.
+- **New static guides** scroll inside the reader. Bottom navigation becomes a side rail in landscape. The schematic route and ordered list share a row when space allows.
+- **Offline installation** derives a release identifier from the public files and verifies each SHA-256 digest. A mixed update leaves the prior release available. The portable starter uses a schematic and local checklist. Accounts and cloud features remain application work.
 
 ## Start with one sentence
 
@@ -270,7 +284,7 @@ The skill can still deliver a local or portable public static PWA. A conceptual 
 ## Install and invoke
 
 ```bash
-git clone --branch v2.6.1 https://github.com/pengguin/travel-guide-pwa-builder.git \
+git clone --branch v2.7.0 https://github.com/pengguin/travel-guide-pwa-builder.git \
   ~/.codex/skills/travel-guide-pwa-builder
 ```
 
@@ -294,10 +308,20 @@ The starter intentionally has no login, private upload, or cloud synchronization
 
 ## Validation
 
+For a guide generated by the 2.7 starter, finish the itinerary and list new public offline assets in the worker’s `APP_SHELL`. Run these commands from the skill directory after edits. Existing applications keep their own build and release tools.
+
+```sh
+python3 scripts/refresh_starter.py /path/to/new-guide
+python3 scripts/refresh_starter.py /path/to/new-guide --check
+python3 scripts/audit_travel_guide.py /path/to/new-guide --release
+```
+
+Run the following tests when maintaining the skill. The optional browser test requires Playwright, Chromium and WebKit. It uses loopback and a synthetic itinerary. See the [validation notes](docs/releases/2.7.0.md) for configuration.
+
 ```bash
 python3 -m unittest discover -s tests -v
 node --test tests/*.test.cjs
-python3 scripts/audit_travel_guide.py /path/to/guide --release
+node tests/browser-viewport.mjs
 ```
 
 A passing static build is not physical-device acceptance. iPhone Home Screen cold start, flight mode, keyboard zoom, safe areas, system print, installed map-app links, and deployed account isolation require separate tests on the actual device and domain.
@@ -324,7 +348,7 @@ This repository contains no real traveler, itinerary, ticket, booking, access co
 
 See [interaction architecture](references/interaction-architecture.md), [offline identity](references/offline-identity.md) and [QA/release](references/qa-and-release.md). These are reusable development and acceptance contracts; **the static starter has no new login, member backend or personal offline-grant implementation**. This release does not prescribe menu counts, Material or another visual framework, destination palettes, or changes to a reference website.
 
-Before updating an installed skill, back it up and inspect local changes; do not clone over an existing directory. Download the ZIP and SHA-256 from the [v2.6.1 Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.6.1), verify them, then replace only this skill folder. The GitHub tag and installed files should identify the same snapshot.
+Before updating an installed skill, back it up and inspect local changes; do not clone over an existing directory. Download the ZIP and SHA-256 from the [v2.7.0 Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.7.0), verify them, then replace only this skill folder. The GitHub tag and installed files should identify the same snapshot.
 
 ## Itinerary updates and capability boundaries
 
@@ -337,10 +361,10 @@ Before updating an installed skill, back it up and inspect local changes; do not
 
 | Capability | Included in this package | Still requires implementation/verification |
 | --- | --- | --- |
-| Portable static starter | Local data, date state, checklists, calendar, print entry and basic offline cache | Final itinerary, real images and actual map integration |
+| Portable static starter | Local data, date state, checklists, calendar, print entry, responsive shell and verified offline cache | Final itinerary, real images and actual map integration |
 | Itinerary updates | Fixed-ticket, food/stay, recovery/storage and derived-view workflow | Applying the delta to the existing project |
 | Release audit | Public directory, assets, icons, optional SHA-256 and heuristic leakage checks | API permissions, browser behavior and every possible private datum |
-| Whole-app updates | Starter cache isolation/failure behavior and full-app architecture guidance | No starter digest repair, member backend or end-user update button |
+| Whole-app updates | Content-based releases, scoped caches and installation checks | No starter digest repair, member backend or end-user update button |
 | Documentation images | Browser-rendered bilingual fictional UI illustrations | Not current Codex screenshots, real travel maps or device acceptance evidence |
 
 Audit examples:
@@ -354,4 +378,4 @@ python3 scripts/check_docs.py
 
 `--release` scans deployed public files by default. `--source` adds a source-tree review, which may include legitimate authorized server records. Neither replaces manual privacy review or browser/device acceptance.
 
-See the [changelog](CHANGELOG.md), [verification and packaging](docs/releases/2.6.1.md), [image provenance](docs/SCREENSHOTS.md), [contributing](CONTRIBUTING.md) and [GitHub Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.6.1). Verify the ZIP with its SHA-256 file; the extracted skill folder is `travel-guide-pwa-builder`.
+See the [changelog](CHANGELOG.md), [verification and packaging](docs/releases/2.7.0.md), [image provenance](docs/SCREENSHOTS.md), [contributing](CONTRIBUTING.md) and [GitHub Release](https://github.com/pengguin/travel-guide-pwa-builder/releases/tag/v2.7.0). Verify the ZIP with its SHA-256 file; the extracted skill folder is `travel-guide-pwa-builder`.

@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 CREATE = ROOT / "scripts" / "create_project.py"
 AUDIT = ROOT / "scripts" / "audit_travel_guide.py"
+REFRESH = ROOT / "scripts" / "refresh_starter.py"
 SPEC = importlib.util.spec_from_file_location("travel_guide_builder", CREATE)
 BUILDER = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
@@ -29,6 +30,10 @@ def contrast(first: str, second: str) -> float:
 
 
 class CreateProjectTests(unittest.TestCase):
+    def refresh(self, output: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([sys.executable, str(REFRESH), str(output), *args],
+                              capture_output=True, text=True)
+
     def test_theme_text_contrast_meets_aa(self):
         for name, theme in BUILDER.THEMES.items():
             with self.subTest(theme=name, role="primary"):
@@ -133,11 +138,68 @@ class CreateProjectTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            stale = subprocess.run(
+                [sys.executable, str(AUDIT), str(output), "--release"],
+                check=False, capture_output=True, text=True,
+            )
+            self.assertEqual(stale.returncode, 1)
+            self.assertIn("Stale starter release", stale.stdout)
+            self.assertEqual(self.refresh(output).returncode, 0)
             complete = subprocess.run(
                 [sys.executable, str(AUDIT), str(output), "--release"],
                 check=False, capture_output=True, text=True,
             )
             self.assertEqual(complete.returncode, 0, complete.stdout + complete.stderr)
+
+    def test_deterministic_release_changes_only_with_public_shell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = (Path(directory) / name for name in ("one", "two"))
+            for root in (first, second):
+                self.assertEqual(self.create(root).returncode, 0)
+            worker = first / "service-worker.js"
+            original = worker.read_bytes()
+            self.assertEqual(original, (second / worker.name).read_bytes())
+            self.assertNotIn(b"__STARTER_RELEASE__", original)
+            self.assertNotIn(b"__TRIP_ID__", original)
+            worker.write_bytes(original.replace(b"\n", b"\r\n"))
+            self.assertEqual(self.refresh(first, "--check").returncode, 0)
+            worker.write_bytes(original)
+            (first / "unlisted.txt").write_text("outside the offline list")
+            self.assertEqual(self.refresh(first, "--check").returncode, 0)
+            self.assertEqual(worker.read_bytes(), original)
+            for path in (first / "styles.css", first / "index.html", worker):
+                with self.subTest(path=path.name):
+                    before = worker.read_bytes()
+                    path.write_bytes(path.read_bytes() + b"\n")
+                    stale = worker.read_bytes()
+                    self.assertEqual(self.refresh(first, "--check").returncode, 1)
+                    self.assertEqual(worker.read_bytes(), stale)
+                    self.assertEqual(self.refresh(first).returncode, 0)
+                    after = worker.read_bytes()
+                    self.assertNotEqual(before.split(b"const RELEASE_ID = ")[1][:22],
+                                        after.split(b"const RELEASE_ID = ")[1][:22])
+                    self.assertEqual(self.refresh(first, "--check").returncode, 0)
+                    self.assertEqual(worker.read_bytes(), after)
+
+    def test_starter_refresh_rejects_unknown_workers_and_unsafe_assets(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "guide"
+            self.assertEqual(self.create(root).returncode, 0)
+            worker = root / "service-worker.js"
+            original = worker.read_text(encoding="utf-8")
+            (root / "link.svg").symlink_to(root / "icons" / "app-icon.svg")
+            (root / "api").mkdir()
+            (root / "api" / "test.json").write_text("{}")
+            for url in ("./../sibling", "./%2e%2e/hidden", "./api/test.json", "./link.svg",
+                        "./.env", "./missing.png", "./app.js", "https://example.org/icon.svg"):
+                with self.subTest(url=url):
+                    invalid = original.replace("./icons/app-icon.svg", url, 1)
+                    worker.write_text(invalid, encoding="utf-8")
+                    self.assertEqual(self.refresh(root).returncode, 1)
+                    self.assertEqual(worker.read_text(encoding="utf-8"), invalid)
+            worker.write_text("/* unrelated app */")
+            self.assertEqual(self.refresh(root).returncode, 1)
+            self.assertEqual(worker.read_text(), "/* unrelated app */")
 
 
 if __name__ == "__main__":

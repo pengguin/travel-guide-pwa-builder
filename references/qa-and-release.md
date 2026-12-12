@@ -18,6 +18,10 @@ Use this checklist for every deployable handoff.
 
 ## Build and browser checks
 
+For viewport work, follow [viewport and rotation](viewport-and-rotation.md). Test both direct entry and a round trip from portrait through landscape with no scripted recentering between measurements. Add a negative case where the reader deliberately returns to the page header. Confirm short-panel height, selected dates, wrapped map attribution and the hit areas of the visible navigation.
+
+The optional starter integration suite in `tests/browser-viewport.mjs` generates two synthetic releases, serves them on loopback and also attempts to install a mixed release. Check the worker as the source of reopened pages after the server stops answering. Record browser offline emulation separately from origin unavailability and physical airplane mode.
+
 Always run applicable automated checks. For Sites, perform browser UI QA only when explicitly requested, following the official Sites skill; otherwise include the items below as an untested checklist, not claimed results.
 
 - Run the production build with a clean exit.

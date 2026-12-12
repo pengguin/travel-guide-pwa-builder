@@ -186,10 +186,7 @@ def main() -> int:
     })
     replace_tokens(output / "styles.css", colors)
     replace_tokens(output / "icons" / "app-icon.svg", colors)
-    replace_tokens(output / "service-worker.js", {
-        "__CACHE_PREFIX__": f"{trip_id}-",
-        "__CACHE_NAME__": f"{trip_id}-v1",
-    })
+    replace_tokens(output / "service-worker.js", {"__TRIP_ID__": trip_id})
     replace_tokens(output / "data" / "trip-data.js", {
         "__TRIP_ID__": js_escape(trip_id),
         "__TITLE__": js_escape(args.title),
@@ -200,9 +197,14 @@ def main() -> int:
         "__DESTINATIONS__": js_escape(destinations),
     })
 
+    if __package__:
+        from .refresh_starter import refresh
+    else:
+        from refresh_starter import refresh
+    refresh(output)
     print(f"Created travel-guide PWA: {output}")
     print(f"Theme: {theme_name} ({'auto' if args.theme == 'auto' else 'selected'})")
-    print("Next: replace the scaffold content in data/trip-data.js, then run the audit and browser QA.")
+    print("Next: replace the scaffold, run scripts/refresh_starter.py on this folder, then audit and test.")
     return 0
 
 

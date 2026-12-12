@@ -2,6 +2,12 @@
 
 Read this reference for broad UI repair, an existing guide with several accumulated patches, release/version problems, or updating this skill from a production project.
 
+## Select the owner before patching
+
+Compare the released package and installed skill by content. Independently record the project branch, working changes, built entry and worker release. Explain which capabilities are shared and which are specific to the application. For layout work, use [viewport and rotation](viewport-and-rotation.md) to test the same behavior on the two implementations.
+
+A server-backed guide keeps its router, typed data, access model, map library and release pipeline. The portable starter exercises the shared mobile and offline behavior with static public data. Updating either repository leaves the other deployment untouched unless the user explicitly requests that delivery too.
+
 ## Avoid the skill–project circularity trap
 
 There is no circular dependency when the roles are explicit:

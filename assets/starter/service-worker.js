@@ -1,23 +1,39 @@
-const CACHE_PREFIX = '__CACHE_PREFIX__';
-const VERSION = '__CACHE_NAME__';
-const PRECACHE = `${VERSION}-precache`;
-const RUNTIME = `${VERSION}-runtime`;
+// travel-guide-pwa-builder: public starter v2
+// Keep APP_SHELL a JSON list. Run refresh_starter.py after editing public files.
 const APP_SHELL = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './trip-state.js',
-  './data/trip-data.js',
-  './manifest.webmanifest',
-  './icons/app-icon.svg',
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./trip-state.js",
+  "./data/trip-data.js",
+  "./manifest.webmanifest",
+  "./icons/app-icon.svg"
 ];
+const RELEASE_ID = '__STARTER_RELEASE__';
+const SHELL_DIGESTS = {};
+const scope = new URL('./', self.location.href);
+const publicPaths = new Set(APP_SHELL.map((path) => new URL(path, scope).pathname));
+const CACHE_PREFIX = `travel-guide:${encodeURIComponent(scope.pathname)}:__TRIP_ID__:`;
+const PRECACHE = `${CACHE_PREFIX}${RELEASE_ID}-precache`;
+
+async function verifyFile(cache, path) {
+  const response = await cache.match(path, { ignoreVary: true });
+  if (!response?.ok) throw new Error('Missing public file: ' + path);
+  const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  const hex = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('');
+  if (hex !== SHELL_DIGESTS[path]) throw new Error('Mixed offline release: ' + path);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(PRECACHE);
     try {
-      await cache.addAll(APP_SHELL);
+      const requests = APP_SHELL.map((path) => new Request(new URL(path, scope), {
+        cache: 'reload', credentials: 'omit', mode: 'same-origin', redirect: 'error',
+      }));
+      await cache.addAll(requests);
+      await Promise.all(APP_SHELL.map((path) => verifyFile(cache, path)));
     } catch (error) {
       await caches.delete(PRECACHE);
       throw error;
@@ -33,7 +49,8 @@ self.addEventListener('activate', (event) => {
     const keys = windows.length ? [] : await caches.keys();
     await Promise.all(
       keys
-        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== PRECACHE && key !== RUNTIME)
+        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== PRECACHE
+          && /^[0-9a-f]{20}-precache$/.test(key.slice(CACHE_PREFIX.length)))
         .map((key) => caches.delete(key)),
     );
     await self.clients.claim();
@@ -53,17 +70,13 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  const scope = new URL('./', self.location.href);
   // Explicit public allowlist: never cache API/auth/member responses.
-  const publicPaths = new Set(APP_SHELL.map((path) => new URL(path, scope).pathname));
   if (url.origin !== scope.origin || !publicPaths.has(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(cachedAppShell());
     return;
   }
-
-  if (url.origin !== self.location.origin) return;
 
   event.respondWith((async () => {
     // The current worker owns one whole release. A global caches.match can

@@ -23,6 +23,8 @@ Keep the field-use home to today's city, three actions, next transfer and next h
 
 ## Consistent typography and safe areas
 
+For a recurring top-edge or landscape issue, follow [the viewport and rotation checks](viewport-and-rotation.md). Compare the built page with its source and repeat rotations while scrolled. Distinguish the physical status area from the sticky control and the moving text behind it.
+
 Use one semantic viewport-background source on all routes. Do not require a separate header/safe-area mask; preserve an existing intentional glass design and distinguish system tint from webpage gradients. Apply top inset once; check that standalone padding is not doubled by body, header and page. Account for bottom inset and keep keyboard focus visible.
 
 Treat light/dark mode as a semantic system, not a page-level filter. Define tokens for headings, selected backgrounds/text/borders, inputs, floating controls, disabled states, warnings, and map overlays. Every selected control needs a visible shape/boundary as well as a color change. Fixed controls over light map tiles may intentionally use a light surface in dark mode, but their text and borders must stay readable.

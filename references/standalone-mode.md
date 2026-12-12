@@ -43,6 +43,26 @@ Before a production iPhone release, replace the neutral SVG-only install icon wi
 
 ## Preview and package
 
+### Refresh a generated starter
+
+The 2.7 starter reserves a solid header, one scrolling reader and five navigation links in a grid. In landscape the links occupy a side rail. The schematic and ordered list form columns only when the reader has room. Use [viewport and rotation](viewport-and-rotation.md) for regression checks.
+
+Keep the worker's `APP_SHELL` as a JSON list of reviewed, relative, public file paths. Include new public images, icons and styles explicitly. Keep path components free of spaces, query strings and fragments. Never add APIs, personal files or the worker itself. Keep the generated marker, `RELEASE_ID` and `SHELL_DIGESTS` lines intact.
+
+After editing the guide, run these commands from the skill folder.
+
+```sh
+python3 scripts/refresh_starter.py /path/to/new-guide
+python3 scripts/refresh_starter.py /path/to/new-guide --check
+python3 scripts/audit_travel_guide.py /path/to/new-guide --release
+```
+
+The first command updates only the generated worker. The second is read-only. An unchanged public shell keeps the same identifier. The audit checks the identifier and digests and still rejects an unfinished scaffold. A successful audit cannot tell whether the supplied itinerary is true or whether an unlisted file is safe to publish. Review the whole deploy directory.
+
+Earlier starters and third-party workers keep their own release process. To migrate an old portable guide, compare it with a freshly generated guide in a separate folder. Preserve its trip identifier and local checklist keys. Port content, branding, features and public asset paths explicitly. Run the checks on the generated copy before replacing a working guide. Keep mature build systems in place.
+
+### Preview the finished output
+
 The generated source is already the portable deploy directory. Preview it with a local static server, test it according to `qa-and-release.md`, then ZIP its contents at archive root when requested. For Sites static publishing, follow `sites-workflow.md` and the official hosting skill; use a supported public output directory and its archive helper, not a provider-specific uploader.
 
 ## Completion condition

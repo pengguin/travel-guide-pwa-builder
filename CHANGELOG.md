@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.0] - 2026-12-12
+
+- Make the static reader own vertical scrolling. Reserve the safe areas in the header and navigation, switch to a side rail in landscape and fit the route list to the available panel width.
+- Route valid day links to a single reader position. Preserve keyboard access, print expansion and reduced-motion behavior.
+- Derive each public starter release from its worker and listed files. Verify SHA-256 during install, isolate caches by subpath and trip, and reject stale releases in the audit.
+- Add a read-only freshness check and optional Chromium and WebKit regressions with synthetic trips, rotation, unavailable servers and a deliberately mixed release.
+- Document how to isolate a top-edge artifact, compare running and installed revisions, and keep a mature app on its own build and deployment path.
+
 ## [2.6.1] - 2026-09-27
 
 - Define single-owner disclosure separators, first-row exceptions and synthetic regression cases.

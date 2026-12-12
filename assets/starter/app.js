@@ -78,10 +78,15 @@
       <p class="muted section">内容最近核验：${escapeHtml(trip.lastVerified)}。动态信息仍须以临出发前的官方信息为准。</p>`;
   }
 
+  function selectedDay() {
+    const id = new URLSearchParams(location.hash.split('?')[1]).get('day');
+    return trip.days.find((day) => day.id === id);
+  }
+
   function renderItinerary() {
-    const selectedId = new URLSearchParams(location.hash.split('?')[1] || '').get('day');
+    const selectedId = selectedDay()?.id;
     const filters = [{ id: 'all', name: '全部' }, ...trip.phases].map((phase) => `
-      <button class="filter-button ${dayFilter === phase.id ? 'active' : ''}" data-filter="${escapeHtml(phase.id)}">${escapeHtml(phase.name)}</button>`).join('');
+      <button class="filter-button ${dayFilter === phase.id ? 'active' : ''}" aria-pressed="${dayFilter === phase.id}" data-filter="${escapeHtml(phase.id)}">${escapeHtml(phase.name)}</button>`).join('');
     const days = trip.days.filter((day) => dayFilter === 'all' || day.phaseId === dayFilter).map((day) => {
       const phase = phaseById(day.phaseId);
       const image = day.heroImage ? `<img class="day-image" src="${escapeHtml(day.heroImage)}" alt="${escapeHtml(day.imageAlt || day.title)}">` : '';
@@ -113,12 +118,15 @@
     app.querySelectorAll('[data-filter]').forEach((button) => button.addEventListener('click', () => {
       dayFilter = button.dataset.filter;
       renderItinerary();
+      const selected = app.querySelector('[aria-pressed="true"]');
+      selected?.focus({ preventScroll: true });
+      if (selected) selected.parentElement.scrollLeft = selected.offsetLeft - selected.parentElement.offsetLeft;
     }));
   }
 
   function mapSvg(points) {
     if (!points.length) return '<p>尚未添加路线坐标。</p>';
-    const width = 800, height = 500, padding = 58;
+    const width = 400, height = 250, padding = 28;
     const lats = points.map((point) => point.lat), lngs = points.map((point) => point.lng);
     const latSpan = Math.max(...lats) - Math.min(...lats) || 1;
     const lngSpan = Math.max(...lngs) - Math.min(...lngs) || 1;
@@ -129,19 +137,19 @@
     }));
     const line = xy.map((point) => `${point.x},${point.y}`).join(' ');
     const nodes = xy.map((point, index) => `
-      <g><circle cx="${point.x}" cy="${point.y}" r="17" fill="#d66b48" stroke="#fff" stroke-width="5"/>
-      <text x="${point.x}" y="${point.y + 5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="800">${index + 1}</text>
-      <text x="${point.x}" y="${point.y - 28}" text-anchor="middle" fill="#173f3b" font-size="16" font-weight="750">${escapeHtml(point.label)}</text></g>`).join('');
+      <g><title>${escapeHtml(point.label)}</title>
+      <circle cx="${point.x}" cy="${point.y}" r="20" fill="var(--secondary)" stroke="var(--surface)" stroke-width="3"/>
+      <text x="${point.x}" y="${point.y + 7}" text-anchor="middle" fill="var(--on-secondary)" font-size="21" font-weight="800">${index + 1}</text></g>`).join('');
     return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(trip.routeText)}">
-      <path d="M32 90 C160 30 260 120 380 68 S620 10 770 88" fill="none" stroke="#c5d8cf" stroke-width="34" opacity=".65"/>
-      <polyline points="${line}" fill="none" stroke="#173f3b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="14 12"/>
+      <path d="M16 45 C80 15 130 60 190 34 S310 5 385 44" fill="none" stroke="var(--soft)" stroke-width="16" opacity=".65"/>
+      <polyline points="${line}" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
       ${nodes}</svg>`;
   }
 
   function renderMap() {
     const list = trip.route.map((point, index) => `<li><span class="route-index">${index + 1}</span><span><strong>${escapeHtml(point.label)}</strong><br><small class="muted">${escapeHtml(point.region)}</small></span></li>`).join('');
     app.innerHTML = `${pageHead('Route map', '路线总览', '路线图用于理解转场顺序；精确导航仍应使用离线地图或当地地图服务。')}
-      <div class="map-shell"><div id="route-map">${mapSvg(trip.route)}</div><aside class="card"><h2>经过地点</h2><ol class="route-list">${list}</ol></aside></div>`;
+      <div class="map-shell"><div id="route-map">${mapSvg(trip.route)}</div><aside class="card" aria-label="经过地点" tabindex="0"><h2>经过地点</h2><ol class="route-list">${list}</ol></aside></div>`;
   }
 
   function renderGuides() {
@@ -194,14 +202,18 @@
   function renderRoute() {
     const route = location.hash.slice(1).split('?')[0] || 'overview';
     const safeRoute = routes.has(route) ? route : 'overview';
-    if (safeRoute === 'itinerary' && location.hash.includes('?day=')) dayFilter = 'all';
+    const day = safeRoute === 'itinerary' ? selectedDay() : null;
+    if (day) dayFilter = 'all';
     renderers[safeRoute]();
-    document.querySelectorAll('[data-route]').forEach((link) => link.classList.toggle('active', link.dataset.route === safeRoute));
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    if (safeRoute === 'itinerary') {
-      const id = new URLSearchParams(location.hash.split('?')[1] || '').get('day');
-      if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' });
-    }
+    document.querySelectorAll('[data-route]').forEach((link) => {
+      if (link.dataset.route === safeRoute) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    // One reader-local scroll per transition. A hash must identify a real day.
+    const card = day && [...app.querySelectorAll('.day-card')].find((el) => el.id === day.id);
+    const top = card ? app.scrollTop + card.getBoundingClientRect().top - app.getBoundingClientRect().top : 0;
+    app.scrollTo({ top, behavior: 'instant' });
+    updateTop();
   }
 
   function refreshDate() {
@@ -214,11 +226,11 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDate(); });
   window.setInterval(refreshDate, 30000);
   const topButton = document.querySelector('#back-top');
-  const updateTop = () => { topButton.hidden = window.scrollY < 500 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); };
-  window.addEventListener('scroll', updateTop, { passive: true });
+  const updateTop = () => { topButton.hidden = app.scrollTop < Math.min(500, app.clientHeight) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ''); };
+  app.addEventListener('scroll', updateTop, { passive: true });
   document.addEventListener('focusin', updateTop);
   document.addEventListener('focusout', () => window.setTimeout(updateTop, 0));
-  topButton.addEventListener('click', () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
+  topButton.addEventListener('click', () => app.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }));
   let printDetails = [];
   window.addEventListener('beforeprint', () => {
     printDetails = Array.from(app.querySelectorAll('details:not([open])'));
@@ -226,6 +238,10 @@
   });
   window.addEventListener('afterprint', () => { printDetails.forEach((details) => { details.open = false; }); printDetails = []; });
 
+  document.querySelector('.skip-link').addEventListener('click', (event) => {
+    event.preventDefault();
+    app.focus({ preventScroll: true });
+  });
   window.addEventListener('hashchange', renderRoute);
   renderRoute();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

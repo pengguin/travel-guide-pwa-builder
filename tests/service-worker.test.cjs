@@ -3,14 +3,30 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../assets/starter/service-worker.js'), 'utf8');
+const { createHash, webcrypto } = require('node:crypto');
+const template = fs.readFileSync(path.join(__dirname, '../assets/starter/service-worker.js'), 'utf8');
+
+const shell = JSON.parse(template.match(/const APP_SHELL = (\[[\s\S]*?\]);/)[1]);
+const digest = createHash('sha256').update('cached shell').digest('hex');
+const hashes = Object.fromEntries(shell.map((file) => [file, digest]));
+const prefix = 'travel-guide:%2Fguide%2F:sample:';
+const current = prefix + '1'.repeat(20) + '-precache';
+const older = prefix + '0'.repeat(20) + '-precache';
+const source = template.replace('__TRIP_ID__', 'sample')
+  .replace('__STARTER_RELEASE__', '1'.repeat(20))
+  .replace('const SHELL_DIGESTS = {};', `const SHELL_DIGESTS = ${JSON.stringify(hashes)};`);
 
 function fixture() {
   const listeners = {}, added = [], puts = [];
   let skipWaitingCalls = 0;
-  const cache = { addAll: async (items) => added.push(...items), match: async () => new Response('cached shell'), put: async (...args) => puts.push(args) };
+  const cache = { addAll: async (items) => added.push(...items.map((item) => {
+    assert.equal(item.cache, 'reload');
+    assert.equal(item.credentials, 'omit');
+    assert.equal(item.redirect, 'error');
+    return item.url.replace('https://example.com/guide/', './');
+  })), match: async () => new Response('cached shell'), put: async (...args) => puts.push(args) };
   vm.runInNewContext(source, {
-    URL, Response, Set,
+    URL, Response, Request, Set, crypto: webcrypto,
     self: { location: { href: 'https://example.com/guide/service-worker.js', origin: 'https://example.com' }, addEventListener: (name, cb) => { listeners[name] = cb; }, skipWaiting: async () => { skipWaitingCalls += 1; }, clients: { claim: async () => {} } },
     caches: { open: async () => cache, match: async () => new Response('cached asset') },
     fetch: async () => { throw Error('network offline'); },
@@ -56,7 +72,7 @@ function releaseFixture({present=true,installFails=false,clients=[],keys=[]}={})
   const listeners={},deleted=[];let claimed=0,fetches=0,globalMatches=0;
   const cache={addAll:async()=>{if(installFails)throw Error('missing core file')},match:async()=>present?new Response('current release'):undefined};
   vm.runInNewContext(source,{
-    URL,Response,Set,
+    URL,Response,Request,Set,crypto:webcrypto,
     self:{location:{href:'https://example.com/guide/service-worker.js',origin:'https://example.com'},addEventListener:(n,cb)=>listeners[n]=cb,skipWaiting:async()=>{},clients:{matchAll:async()=>clients,claim:async()=>{claimed++}}},
     caches:{open:async()=>cache,keys:async()=>keys,delete:async k=>deleted.push(k),match:async()=>{globalMatches++;return new Response('old release')}},
     fetch:async()=>{fetches++;return new Response('newer server file')},
@@ -65,13 +81,22 @@ function releaseFixture({present=true,installFails=false,clients=[],keys=[]}={})
 }
 const lifecycle=async(f,name)=>{let task;f.listeners[name]({waitUntil:p=>task=p});await task};
 test('failed install rejects and removes incomplete current cache',async()=>{
- const f=releaseFixture({installFails:true});await assert.rejects(lifecycle(f,'install'),/missing core/);assert.deepEqual(f.deleted,['__CACHE_NAME__-precache']);
+ const f=releaseFixture({installFails:true});await assert.rejects(lifecycle(f,'install'),/missing core/);assert.deepEqual(f.deleted,[current]);
+});
+test('stale bytes abort the new install and preserve previous versions', async () => {
+  const f = releaseFixture();
+  await assert.rejects(lifecycle(f, 'install'), /Mixed offline release/);
+  assert.deepEqual(f.deleted, [current]);
+  assert.equal(f.stats().claimed, 0);
 });
 test('activation retains prior releases while any windows remain',async()=>{
- const f=releaseFixture({clients:[{id:'synthetic-old-client'}],keys:['__CACHE_PREFIX__old-precache']});await lifecycle(f,'activate');assert.deepEqual(f.deleted,[]);
+ const f=releaseFixture({clients:[{id:'synthetic-old-client'}],keys:[older]});await lifecycle(f,'activate');assert.deepEqual(f.deleted,[]);
 });
 test('activation with no windows deletes only this guides older caches',async()=>{
- const f=releaseFixture({keys:['__CACHE_PREFIX__old-precache','__CACHE_NAME__-precache','unrelated']});await lifecycle(f,'activate');assert.deepEqual(f.deleted,['__CACHE_PREFIX__old-precache']);
+ const f=releaseFixture({keys:[
+   older, current, 'unrelated', older.replace('sample:', 'sample-two:'),
+   older.replace('%2Fguide%2F', '%2Fother%2F'), prefix+'unrecognized',
+ ]});await lifecycle(f,'activate');assert.deepEqual(f.deleted,[older]);
 });
 test('a cached file uses the current release instead of a global older match',async()=>{
  const f=releaseFixture();let response;f.listeners.fetch({request:{method:'GET',mode:'cors',url:'https://example.com/guide/app.js'},respondWith:p=>response=p});assert.equal(await (await response).text(),'current release');assert.equal(f.stats().globalMatches,0);
